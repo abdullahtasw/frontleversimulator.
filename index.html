@@ -2,31 +2,34 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Pro Front Lever Biomechanics</title>
+    <title>Front Lever Biyomekanik Analiz</title>
     <style>
         :root { --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #fff; display: flex; justify-content: center; padding: 20px; }
-        .wrapper { width: 100%; max-width: 650px; background: var(--panel); padding: 20px; border-radius: 12px; }
+        .wrapper { width: 100%; max-width: 650px; background: var(--panel); padding: 20px; border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
         canvas { width: 100%; height: 350px; background: #000; border-radius: 8px; display: block; }
-        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; font-size: 0.9em; }
-        .data { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 6px; text-align: center; }
-        .val { color: var(--accent); font-weight: bold; display: block; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; font-size: 0.9em; }
+        .data { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 15px; padding: 15px; background: #0f172a; border-radius: 6px; text-align: center; }
+        .val { color: var(--accent); font-weight: bold; display: block; font-size: 1.1em; }
     </style>
 </head>
 <body>
 
 <div class="wrapper">
     <canvas id="simCanvas"></canvas>
+    
     <div class="data">
         <div>Tork<span id="tVal" class="val">0 Nm</span></div>
         <div>Moment Kolu<span id="mVal" class="val">0 cm</span></div>
         <div>Pivot Açısı<span id="aVal" class="val">0°</span></div>
+        <div>Omuz Kayması<span id="sVal" class="val">0 cm</span></div>
     </div>
+
     <div class="controls">
-        <div>Boy (cm): <input type="range" id="height" min="160" max="200" value="180"> <span id="hTxt">180</span></div>
-        <div>Kilo (kg): <input type="range" id="weight" min="50" max="100" value="70"> <span id="wTxt">70</span></div>
-        <div>Form: <select id="form"><option value="0">Tuck</option><option value="1">Adv. Tuck</option><option value="2">Straddle</option><option value="3">Full</option></select></div>
-        <div>LBR (%): <input type="range" id="lbr" min="40" max="55" value="47"> <span id="lTxt">47</span></div>
+        <div>Boy: <input type="range" id="height" min="160" max="200" value="180" style="width:100%"> <span id="hTxt">180</span></div>
+        <div>Kilo: <input type="range" id="weight" min="50" max="100" value="70" style="width:100%"> <span id="wTxt">70</span></div>
+        <div>Form: <select id="form" style="width:100%"><option value="0">Tuck</option><option value="1">Adv. Tuck</option><option value="2">Straddle</option><option value="3">Full</option></select></div>
+        <div>LBR: <input type="range" id="lbr" min="40" max="55" value="47" style="width:100%"> <span id="lTxt">47</span>%</div>
     </div>
 </div>
 
@@ -45,56 +48,49 @@
         document.getElementById('hTxt').innerText = h; document.getElementById('lTxt').innerText = (lbr*100).toFixed(0);
         document.getElementById('wTxt').innerText = w;
 
-        const ppm = 1.3;
+        // Biyomekanik Parametreler
+        const ppm = 1.2; 
         const torsoLen = (h * 0.45) * ppm;
         const legLen = (h * lbr) * ppm;
         
-        // Pivot/Shift hesaplamaları
-        const shiftMap = [20, 35, 50, 75]; // Form bazlı omuzun bar arkasına kayması (cm)
-        const shoulderShift = shiftMap[form];
-        const shoulderX = 325 - shoulderShift;
-        const shoulderY = 100;
+        // Pivot/Shift Hesabı
+        const shoulderShift = form * 45; // Omuzun barın arkasına kayış miktarı (cm)
+        const armLen = 40 * ppm; // Kolun dikey uzunluğu
 
         ctx.clearRect(0,0, 650, 350);
         
-        // 1. Şakul Çizgisi (Dikey Referans)
+        // Şakul (Plumb Line)
         ctx.strokeStyle = "#475569"; ctx.setLineDash([5, 5]);
         ctx.beginPath(); ctx.moveTo(325, 20); ctx.lineTo(325, 330); ctx.stroke(); ctx.setLineDash([]);
 
-        // 2. Açı Göstergesi (Pivot Açısı Arkı)
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(325, 28, 40, Math.PI/2, Math.PI/2 + Math.atan(shoulderShift/70), true);
+        // Bar ve Pivot
+        ctx.fillStyle = "#94a3b8"; ctx.fillRect(275, 20, 100, 8);
+        
+        // Hesaplamalar
+        const shoulderX = 325 - shoulderShift;
+        const shoulderY = 100;
+        const angle = Math.atan2(shoulderShift, armLen) * (180/Math.PI);
+        const torque = (w * 9.81 * (shoulderShift / 100)).toFixed(1);
+
+        // Çizim
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(325, 28); ctx.lineTo(shoulderX, shoulderY); ctx.stroke(); // Kol
+
+        // Vücut
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY); ctx.lineTo(shoulderX + torsoLen, shoulderY); // Gövde
+        
+        // Bacaklar (Forma göre)
+        if(form === 0) { ctx.lineTo(shoulderX + torsoLen - 30, shoulderY); } // Tuck
+        else if(form === 1) { ctx.lineTo(shoulderX + torsoLen, shoulderY + (legLen/2)); } // Adv
+        else { ctx.lineTo(shoulderX + torsoLen + legLen, shoulderY); } // Straddle/Full
         ctx.stroke();
-        ctx.fillStyle = "#fff"; ctx.fillText("Pivot Açısı", 250, 60);
-
-        // 3. Gövde ve Bacak Çizimi (Segmentli)
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY); // Omuz
-        const hipX = shoulderX + torsoLen;
-        const hipY = shoulderY;
-        ctx.lineTo(hipX, hipY); // Gövde
-
-        // Bacaklara göre eklem (Artikülasyon)
-        if(form === 0) { // Tuck: Dizler çekili
-            ctx.lineTo(hipX - 20, hipY + 30); ctx.lineTo(hipX - 40, hipY);
-        } else if(form === 1) { // Adv Tuck: Dizler 90 derece aşağı
-            ctx.lineTo(hipX, hipY + legLen/2); ctx.lineTo(hipX - 20, hipY + legLen/2);
-        } else if(form === 2) { // Straddle: Eğimli bacaklar
-            ctx.lineTo(hipX + legLen*0.8, hipY + legLen*0.2); 
-        } else { // Full
-            ctx.lineTo(hipX + legLen, hipY);
-        }
-        ctx.stroke();
-
-        // Kol (Mavi)
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.moveTo(325, 28); ctx.lineTo(shoulderX, shoulderY); ctx.stroke();
 
         // Veri Güncelleme
-        const angle = Math.atan(shoulderShift / 70) * (180/Math.PI);
-        document.getElementById('tVal').innerText = (w * 9.81 * (shoulderShift/100)).toFixed(1) + " Nm";
+        document.getElementById('tVal').innerText = torque + " Nm";
         document.getElementById('mVal').innerText = shoulderShift.toFixed(0) + " cm";
         document.getElementById('aVal').innerText = angle.toFixed(1) + "°";
+        document.getElementById('sVal').innerText = shoulderShift.toFixed(0) + " cm";
     }
     document.querySelectorAll('input, select').forEach(i => i.addEventListener('input', draw));
     draw();
