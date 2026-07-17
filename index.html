@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Pro Front Lever Lab</title>
+    <style>
+        :root { --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8; }
+        body { font-family: sans-serif; background: var(--bg); color: #fff; display: flex; justify-content: center; padding: 20px; }
+        .wrapper { width: 100%; max-width: 600px; background: var(--panel); padding: 20px; border-radius: 12px; }
+        canvas { width: 100%; height: 350px; background: #000; border-radius: 8px; display: block; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; font-size: 0.9em; }
+        .data { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; padding: 10px; background: #0f172a; border-radius: 6px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <canvas id="simCanvas"></canvas>
+    <div class="data">
+        <span>Tork: <b id="tVal" style="color:var(--accent)">0</b> Nm</span>
+        <span>Açı: <b id="aVal">0</b>°</span>
+        <span>Moment: <b id="mVal">0</b> cm</span>
+    </div>
+    <div class="controls">
+        <div>Boy: <input type="range" id="height" min="160" max="200" value="180" style="width:100%"> <span id="hTxt">180</span></div>
+        <div>LBR: <input type="range" id="lbr" min="40" max="55" value="47" style="width:100%"> <span id="lTxt">47</span>%</div>
+        <div>Form: <select id="form" style="width:100%"><option value="0.25">Tuck</option><option value="0.5">Adv. Tuck</option><option value="0.8">Straddle</option><option value="1.0">Full</option></select></div>
+        <div>Kilo: <input type="range" id="weight" min="50" max="100" value="70" style="width:100%"> <span id="wTxt">70</span></div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = 600 * dpr; canvas.height = 350 * dpr; ctx.scale(dpr, dpr);
+
+    function draw() {
+        const h = parseInt(document.getElementById('height').value);
+        const lbr = parseInt(document.getElementById('lbr').value) / 100;
+        const form = parseFloat(document.getElementById('form').value);
+        const weight = parseInt(document.getElementById('weight').value);
+
+        document.getElementById('hTxt').innerText = h; document.getElementById('lTxt').innerText = (lbr*100).toFixed(0);
+        document.getElementById('wTxt').innerText = weight;
+
+        const ppm = 1.3; // Pixel per cm
+        const torsoLen = (h * 0.45) * ppm;
+        const legLen = (h * lbr) * ppm;
+        const shift = (torsoLen * 0.5 + (torsoLen + legLen * 0.5) * form) / (1 + form);
+
+        ctx.clearRect(0,0, 600, 350);
+        
+        // 1. Şakul Çizgisi (Dikey Referans)
+        ctx.strokeStyle = "#475569"; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(300, 20); ctx.lineTo(300, 330); ctx.stroke(); ctx.setLineDash([]);
+
+        // 2. Bar
+        ctx.fillStyle = "#94a3b8"; ctx.fillRect(250, 20, 100, 8);
+
+        // 3. Vücut Eklemleri
+        const shoulderX = 300 - shift;
+        const shoulderY = 100;
+        const hipX = shoulderX + torsoLen;
+        const hipY = 100;
+        const toeX = hipX + (legLen * form);
+        const toeY = 100;
+
+        // Kol (Mavi)
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(300, 28); ctx.lineTo(shoulderX, shoulderY); ctx.stroke();
+
+        // Anatomi (Gövde)
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 5;
+        ctx.beginPath(); 
+        ctx.moveTo(shoulderX, shoulderY); // Omuz
+        ctx.lineTo(hipX, hipY); // Gövde
+        ctx.lineTo(toeX, toeY); // Bacaklar
+        ctx.stroke();
+
+        // Baş (Daire)
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(shoulderX - 10, shoulderY - 10, 10, 0, Math.PI*2); ctx.fill();
+
+        // Eklem Noktaları
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.arc(shoulderX, shoulderY, 4, 0, Math.PI*2); ctx.fill(); // Omuz
+        ctx.beginPath(); ctx.arc(hipX, hipY, 4, 0, Math.PI*2); ctx.fill(); // Kalça
+
+        // Veriler
+        const angle = Math.atan2(shift, shoulderY - 28) * (180/Math.PI);
+        document.getElementById('tVal').innerText = (weight * 9.81 * (shift/ppm/100)).toFixed(1);
+        document.getElementById('aVal').innerText = angle.toFixed(1);
+        document.getElementById('mVal').innerText = (shift/ppm).toFixed(0);
+    }
+    document.querySelectorAll('input, select').forEach(i => i.addEventListener('input', draw));
+    draw();
+</script>
+</body>
+</html>
